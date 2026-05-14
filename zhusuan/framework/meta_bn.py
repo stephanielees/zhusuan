@@ -54,7 +54,7 @@ class MetaBayesianNet(object):
     def __init__(self, f, args=None, kwargs=None, scope=None,
                  reuse_variables=False):
         if (scope is not None) and reuse_variables:
-            self._f = tf.make_template(scope, f)
+            self._f = tf.compat.v1.make_template(scope, f)
         elif reuse_variables:
             raise ValueError("Cannot reuse tensorflow Variables when `scope` "
                              "is not provided.")
@@ -100,7 +100,7 @@ class MetaBayesianNet(object):
         :return: A :class:`~zhusuan.framework.bn.BayesianNet` instance.
         """
         if (self._scope is not None) and (not self._reuse_variables):
-            with tf.variable_scope(self._scope):
+            with tf.compat.v1.variable_scope(self._scope):
                 return self._run_with_observations(self._f, kwargs)
         else:
             return self._run_with_observations(self._f, kwargs)

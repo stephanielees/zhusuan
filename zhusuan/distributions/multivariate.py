@@ -97,7 +97,7 @@ class MultivariateNormalCholesky(Distribution):
         msg = ['MultivariateNormalCholesky.cov_tril should have compatible '
                'shape with mean. Expected', expected_shape, ' got ',
                actual_shape]
-        assert_ops = [tf.assert_equal(expected_shape, actual_shape, msg)]
+        assert_ops = [tf.compat.v1.assert_equal(expected_shape, actual_shape, msg)]
         with tf.control_dependencies(assert_ops):
             self._cov_tril = tf.identity(self._cov_tril)
 
@@ -156,7 +156,7 @@ class MultivariateNormalCholesky(Distribution):
         batch_cov = tile(cov_tril)
         # n_dim -> n_dim x 1 for matmul
         batch_mean = tf.expand_dims(batch_mean, -1)
-        noise = tf.random_normal(tf.shape(batch_mean), dtype=self.dtype)
+        noise = tf.random.normal(tf.shape(batch_mean), dtype=self.dtype)
         samples = tf.matmul(batch_cov, noise) + batch_mean
         samples = tf.squeeze(samples, -1)
         # Update static shape
@@ -170,20 +170,20 @@ class MultivariateNormalCholesky(Distribution):
         mean, cov_tril = (self.path_param(self.mean),
                           self.path_param(self.cov_tril))
         log_det = 2 * tf.reduce_sum(
-            tf.log(tf.matrix_diag_part(cov_tril)), axis=-1)
+            tf.math.log(tf.linalg.diag_part(cov_tril)), axis=-1)
         n_dim = tf.cast(self._n_dim, self.dtype)
-        log_z = - n_dim / 2 * tf.log(
+        log_z = - n_dim / 2 * tf.math.log(
             2 * tf.constant(np.pi, dtype=self.dtype)) - log_det / 2
         # log_z.shape == batch_shape
         if self._check_numerics:
-            log_z = tf.check_numerics(log_z, "log[det(Cov)]")
+            log_z = tf.debugging.check_numerics(log_z, "log[det(Cov)]")
         # (given-mean)' Sigma^{-1} (given-mean) =
         # (g-m)' L^{-T} L^{-1} (g-m) = |x|^2, where Lx = g-m =: y.
         y = tf.expand_dims(given - mean, -1)
         L, _ = maybe_explicit_broadcast(
             cov_tril, y, 'MultivariateNormalCholesky.cov_tril',
             'expand_dims(given, -1)')
-        x = tf.matrix_triangular_solve(L, y, lower=True)
+        x = tf.linalg.triangular_solve(L, y, lower=True)
         x = tf.squeeze(x, -1)
         stoc_dist = -0.5 * tf.reduce_sum(tf.square(x), axis=-1)
         return log_z + stoc_dist
@@ -550,7 +550,7 @@ class OnehotCategorical(Distribution):
             given_flat = tf.reshape(given, [-1, self.n_categories])
             logits_flat = tf.reshape(logits, [-1, self.n_categories])
         log_p_flat = -tf.nn.softmax_cross_entropy_with_logits(
-            labels=given_flat, logits=logits_flat)
+            labels=tf.stop_gradient(given_flat), logits=logits_flat)
         if (given.get_shape().ndims == 2) or (logits.get_shape().ndims == 2):
             log_p = log_p_flat
         else:
@@ -611,13 +611,13 @@ class Dirichlet(Distribution):
             if self._n_categories < 2:
                 raise ValueError(cat_err_msg)
         else:
-            _assert_shape_op = tf.assert_rank_at_least(
+            _assert_shape_op = tf.compat.v1.assert_rank_at_least(
                 self._alpha, 1, message=shape_err_msg)
             with tf.control_dependencies([_assert_shape_op]):
                 self._alpha = tf.identity(self._alpha)
             self._n_categories = tf.shape(self._alpha)[-1]
 
-            _assert_cat_op = tf.assert_greater_equal(
+            _assert_cat_op = tf.compat.v1.assert_greater_equal(
                 self._n_categories, 2, message=cat_err_msg)
             with tf.control_dependencies([_assert_cat_op]):
                 self._alpha = tf.identity(self._alpha)
@@ -658,21 +658,21 @@ class Dirichlet(Distribution):
         return tf.TensorShape(None)
 
     def _sample(self, n_samples):
-        samples = tf.random_gamma([n_samples], self.alpha,
+        samples = tf.random.gamma([n_samples], self.alpha,
                                   beta=1, dtype=self.dtype)
         return samples / tf.reduce_sum(samples, -1, keepdims=True)
 
     def _log_prob(self, given):
         given, alpha = maybe_explicit_broadcast(
             given, self.alpha, 'given', 'alpha')
-        lbeta_alpha = tf.lbeta(alpha)
+        lbeta_alpha = tf.math.lbeta(alpha)
         # fix of no static shape inference for tf.lbeta
         if alpha.get_shape():
             lbeta_alpha.set_shape(alpha.get_shape()[:-1])
-        log_given = tf.log(given)
+        log_given = tf.math.log(given)
         if self._check_numerics:
-            lbeta_alpha = tf.check_numerics(lbeta_alpha, "lbeta(alpha)")
-            log_given = tf.check_numerics(log_given, "log(given)")
+            lbeta_alpha = tf.debugging.check_numerics(lbeta_alpha, "lbeta(alpha)")
+            log_given = tf.debugging.check_numerics(log_given, "log(given)")
         log_p = -lbeta_alpha + tf.reduce_sum((alpha - 1) * log_given, -1)
         return log_p
 
@@ -786,7 +786,7 @@ class ExpConcrete(Distribution):
         shape = tf.concat([[n_samples], tf.shape(self.logits)], 0)
 
         uniform = open_interval_standard_uniform(shape, self.dtype)
-        gumbel = -tf.log(-tf.log(uniform))
+        gumbel = -tf.math.log(-tf.math.log(uniform))
         samples = tf.nn.log_softmax((logits + gumbel) / temperature)
 
         static_n_samples = n_samples if isinstance(n_samples, int) else None
@@ -798,15 +798,15 @@ class ExpConcrete(Distribution):
         logits, temperature = self.path_param(self.logits),\
                               self.path_param(self.temperature)
         n = tf.cast(self.n_categories, self.dtype)
-        log_temperature = tf.log(temperature)
+        log_temperature = tf.math.log(temperature)
 
         if self._check_numerics:
-            log_temperature = tf.check_numerics(
+            log_temperature = tf.debugging.check_numerics(
                 log_temperature, "log(temperature)")
 
         temp = logits - temperature * given
 
-        return tf.lgamma(n) + (n - 1) * log_temperature + \
+        return tf.math.lgamma(n) + (n - 1) * log_temperature + \
             tf.reduce_sum(temp, axis=-1) - \
             n * tf.reduce_logsumexp(temp, axis=-1)
 
@@ -925,7 +925,7 @@ class Concrete(Distribution):
 
         uniform = open_interval_standard_uniform(shape, self.dtype)
         # TODO: Add Gumbel distribution
-        gumbel = -tf.log(-tf.log(uniform))
+        gumbel = -tf.math.log(-tf.math.log(uniform))
         samples = tf.nn.softmax((logits + gumbel) / temperature)
 
         static_n_samples = n_samples if isinstance(n_samples, int) else None
@@ -936,18 +936,18 @@ class Concrete(Distribution):
     def _log_prob(self, given):
         logits, temperature = self.path_param(self.logits), \
                               self.path_param(self.temperature)
-        log_given = tf.log(given)
-        log_temperature = tf.log(temperature)
+        log_given = tf.math.log(given)
+        log_temperature = tf.math.log(temperature)
         n = tf.cast(self.n_categories, self.dtype)
 
         if self._check_numerics:
-            log_given = tf.check_numerics(log_given, "log(given)")
-            log_temperature = tf.check_numerics(
+            log_given = tf.debugging.check_numerics(log_given, "log(given)")
+            log_temperature = tf.debugging.check_numerics(
                 log_temperature, "log(temperature)")
 
         temp = logits - temperature * log_given
 
-        return tf.lgamma(n) + (n - 1) * log_temperature + \
+        return tf.math.lgamma(n) + (n - 1) * log_temperature + \
             tf.reduce_sum(temp - log_given, axis=-1) - \
             n * tf.reduce_logsumexp(temp, axis=-1)
 
@@ -1033,14 +1033,14 @@ class MatrixVariateNormalCholesky(Distribution):
         msg = ['MatrixVariateNormalCholesky.u_tril should have compatible '
                'shape with mean. Expected', expected_u_shape, ' got ',
                actual_u_shape]
-        assert_u_ops = tf.assert_equal(expected_u_shape, actual_u_shape, msg)
+        assert_u_ops = tf.compat.v1.assert_equal(expected_u_shape, actual_u_shape, msg)
         expected_v_shape = tf.concat(
             [tf.shape(self._mean)[:-2], [self._n_col, self._n_col]], axis=0)
         actual_v_shape = tf.shape(self._v_tril)
         msg = ['MatrixVariateNormalCholesky.v_tril should have compatible '
                'shape with mean. Expected', expected_v_shape, ' got ',
                actual_v_shape]
-        assert_v_ops = tf.assert_equal(expected_v_shape, actual_v_shape, msg)
+        assert_v_ops = tf.compat.v1.assert_equal(expected_v_shape, actual_v_shape, msg)
         with tf.control_dependencies([assert_u_ops, assert_v_ops]):
             self._u_tril = tf.identity(self._u_tril)
             self._v_tril = tf.identity(self._v_tril)
@@ -1109,11 +1109,11 @@ class MatrixVariateNormalCholesky(Distribution):
 
         batch_u_tril = tile(u_tril)
         batch_v_tril = tile(v_tril)
-        noise = tf.random_normal(
+        noise = tf.random.normal(
             tf.concat([[n_samples], tf.shape(mean)], axis=0), dtype=self.dtype)
         samples = mean + \
             tf.matmul(tf.matmul(batch_u_tril, noise),
-                      tf.matrix_transpose(batch_v_tril))
+                      tf.linalg.matrix_transpose(batch_v_tril))
         # Update static shape
         static_n_samples = n_samples if isinstance(n_samples, int) else None
         samples.set_shape(tf.TensorShape([static_n_samples])
@@ -1127,17 +1127,17 @@ class MatrixVariateNormalCholesky(Distribution):
                                 self.path_param(self.v_tril))
 
         log_det_u = 2 * tf.reduce_sum(
-            tf.log(tf.matrix_diag_part(u_tril)), axis=-1)
+            tf.math.log(tf.linalg.diag_part(u_tril)), axis=-1)
         log_det_v = 2 * tf.reduce_sum(
-            tf.log(tf.matrix_diag_part(v_tril)), axis=-1)
+            tf.math.log(tf.linalg.diag_part(v_tril)), axis=-1)
         n_row = tf.cast(self._n_row, self.dtype)
         n_col = tf.cast(self._n_col, self.dtype)
         logZ = - (n_row * n_col) / 2. * \
-            tf.log(2. * tf.constant(np.pi, dtype=self.dtype)) - \
+            tf.math.log(2. * tf.constant(np.pi, dtype=self.dtype)) - \
             n_row / 2. * log_det_v - n_col / 2. * log_det_u
         # logZ.shape == batch_shape
         if self._check_numerics:
-            logZ = tf.check_numerics(logZ, "log[det(Cov)]")
+            logZ = tf.debugging.check_numerics(logZ, "log[det(Cov)]")
 
         y = given - mean
         y_with_last_dim_changed = tf.expand_dims(tf.ones(tf.shape(y)[:-1]), -1)
@@ -1150,8 +1150,8 @@ class MatrixVariateNormalCholesky(Distribution):
             v_tril, y_with_sec_last_dim_changed,
             'MatrixVariateNormalCholesky.v_tril',
             'expand_dims(given, -1)')
-        x_Lb_inv_t = tf.matrix_triangular_solve(Lu, y, lower=True)
-        x_t = tf.matrix_triangular_solve(Lv, tf.matrix_transpose(x_Lb_inv_t),
+        x_Lb_inv_t = tf.linalg.triangular_solve(Lu, y, lower=True)
+        x_t = tf.linalg.triangular_solve(Lv, tf.linalg.matrix_transpose(x_Lb_inv_t),
                                          lower=True)
         stoc_dist = -0.5 * tf.reduce_sum(tf.square(x_t), [-1, -2])
         return logZ + stoc_dist

@@ -30,7 +30,7 @@ def log_combination(n, ks):
 
     :return: A N-D Tensor of type same as `n`.
     """
-    return tf.lgamma(n + 1) - tf.reduce_sum(tf.lgamma(ks + 1), axis=-1)
+    return tf.math.lgamma(n + 1) - tf.reduce_sum(tf.math.lgamma(ks + 1), axis=-1)
 
 
 def explicit_broadcast(x, y, x_name, y_name):
@@ -234,7 +234,7 @@ def assert_rank_at_least(tensor, k, name):
     if static_shape and (static_shape.ndims < k):
         raise ValueError(shape_err_msg)
     if not static_shape:
-        _assert_shape_op = tf.assert_rank_at_least(
+        _assert_shape_op = tf.compat.v1.assert_rank_at_least(
             tensor, k, message=shape_err_msg)
         with tf.control_dependencies([_assert_shape_op]):
             tensor = tf.identity(tensor)
@@ -267,7 +267,7 @@ def assert_scalar(tensor, name):
     if static_shape and (static_shape.ndims >= 1):
         raise ValueError(shape_err_msg)
     else:
-        _assert_shape_op = tf.assert_rank(tensor, 0, message=shape_err_msg)
+        _assert_shape_op = tf.compat.v1.assert_rank(tensor, 0, message=shape_err_msg)
         with tf.control_dependencies([_assert_shape_op]):
             tensor = tf.identity(tensor)
         return tensor
@@ -296,10 +296,10 @@ def assert_positive_int32_scalar(value, name):
             tensor = tf.convert_to_tensor(value, tf.int32)
         except (TypeError, ValueError):
             raise TypeError(name + ' must be (convertible to) tf.int32')
-        _assert_rank_op = tf.assert_rank(
+        _assert_rank_op = tf.compat.v1.assert_rank(
             tensor, 0,
             message=name + " should be a scalar (0-D Tensor).")
-        _assert_positive_op = tf.assert_greater(
+        _assert_positive_op = tf.compat.v1.assert_greater(
             tensor, tf.constant(0, tf.int32),
             message=name + " must be positive")
         with tf.control_dependencies([_assert_rank_op,
@@ -317,7 +317,7 @@ def open_interval_standard_uniform(shape, dtype):
 
     :return: A Tensor of samples.
     """
-    return tf.random_uniform(
+    return tf.random.uniform(
         shape=shape,
         minval=np.finfo(dtype.as_numpy_dtype).tiny,
         maxval=1.,

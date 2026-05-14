@@ -103,10 +103,10 @@ class Distribution(object):
             self._group_ndims = group_ndims
         else:
             group_ndims = tf.convert_to_tensor(group_ndims, tf.int32)
-            _assert_rank_op = tf.assert_rank(
+            _assert_rank_op = tf.compat.v1.assert_rank(
                 group_ndims, 0,
                 message="group_ndims should be a scalar (0-D Tensor).")
-            _assert_nonnegative_op = tf.assert_greater_equal(
+            _assert_nonnegative_op = tf.compat.v1.assert_greater_equal(
                 group_ndims, 0,
                 message="group_ndims must be non-negative.")
             with tf.control_dependencies([_assert_rank_op,
@@ -255,7 +255,7 @@ class Distribution(object):
             return self._sample(n_samples)
         else:
             n_samples = tf.convert_to_tensor(n_samples, dtype=tf.int32)
-            _assert_rank_op = tf.assert_rank(
+            _assert_rank_op = tf.compat.v1.assert_rank(
                 n_samples, 0,
                 message="n_samples should be a scalar (0-D Tensor).")
             with tf.control_dependencies([_assert_rank_op]):

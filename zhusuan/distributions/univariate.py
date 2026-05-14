@@ -97,9 +97,9 @@ class Normal(Distribution):
             self._std = tf.convert_to_tensor(std)
             dtype = assert_same_float_dtype([(self._mean, 'Normal.mean'),
                                              (self._std, 'Normal.std')])
-            logstd = tf.log(self._std)
+            logstd = tf.math.log(self._std)
             if check_numerics:
-                logstd = tf.check_numerics(logstd, "log(std)")
+                logstd = tf.debugging.check_numerics(logstd, "log(std)")
             self._logstd = logstd
         else:
             # std is None
@@ -108,7 +108,7 @@ class Normal(Distribution):
                                              (self._logstd, 'Normal.logstd')])
             std = tf.exp(self._logstd)
             if check_numerics:
-                std = tf.check_numerics(std, "exp(logstd)")
+                std = tf.debugging.check_numerics(std, "exp(logstd)")
             self._std = std
 
         try:
@@ -164,7 +164,7 @@ class Normal(Distribution):
             mean = tf.stop_gradient(mean)
             std = tf.stop_gradient(std)
         shape = tf.concat([[n_samples], self.batch_shape], 0)
-        samples = tf.random_normal(shape, dtype=self.dtype) * std + mean
+        samples = tf.random.normal(shape, dtype=self.dtype) * std + mean
         static_n_samples = n_samples if isinstance(n_samples, int) else None
         samples.set_shape(
             tf.TensorShape([static_n_samples]).concatenate(
@@ -177,7 +177,7 @@ class Normal(Distribution):
         c = -0.5 * np.log(2 * np.pi)
         precision = tf.exp(-2 * logstd)
         if self._check_numerics:
-            precision = tf.check_numerics(precision, "precision")
+            precision = tf.debugging.check_numerics(precision, "precision")
         return c - logstd - 0.5 * precision * tf.square(given - mean)
 
     def _prob(self, given):
@@ -241,9 +241,9 @@ class FoldNormal(Distribution):
             self._std = tf.convert_to_tensor(std)
             dtype = assert_same_float_dtype([(self._mean, 'FoldNormal.mean'),
                                              (self._std, 'FoldNormal.std')])
-            logstd = tf.log(self._std)
+            logstd = tf.math.log(self._std)
             if check_numerics:
-                logstd = tf.check_numerics(logstd, "log(std)")
+                logstd = tf.debugging.check_numerics(logstd, "log(std)")
             self._logstd = logstd
         else:
             # std is None
@@ -253,7 +253,7 @@ class FoldNormal(Distribution):
                  (self._logstd, 'FoldNormal.logstd')])
             std = tf.exp(self._logstd)
             if check_numerics:
-                std = tf.check_numerics(std, "exp(logstd)")
+                std = tf.debugging.check_numerics(std, "exp(logstd)")
             self._std = std
 
         try:
@@ -309,7 +309,7 @@ class FoldNormal(Distribution):
             mean = tf.stop_gradient(mean)
             std = tf.stop_gradient(std)
         shape = tf.concat([[n_samples], self.batch_shape], 0)
-        samples = tf.random_normal(shape, dtype=self.dtype) * std + mean
+        samples = tf.random.normal(shape, dtype=self.dtype) * std + mean
         static_n_samples = n_samples if isinstance(n_samples, int) else None
         samples.set_shape(
             tf.TensorShape([static_n_samples]).concatenate(
@@ -322,8 +322,8 @@ class FoldNormal(Distribution):
         c = -0.5 * (np.log(2.0) + np.log(np.pi))
         precision = tf.exp(-2.0 * logstd)
         if self._check_numerics:
-            precision = tf.check_numerics(precision, "precision")
-        mask = tf.log(tf.cast(given >= 0., dtype=precision.dtype))
+            precision = tf.debugging.check_numerics(precision, "precision")
+        mask = tf.math.log(tf.cast(given >= 0., dtype=precision.dtype))
         return (c - (logstd + 0.5 * precision * tf.square(given - mean)) +
                 tf.nn.softplus(-2.0 * mean * given * precision)) + mask
 
@@ -386,7 +386,7 @@ class Bernoulli(Distribution):
     def _sample(self, n_samples):
         p = tf.sigmoid(self.logits)
         shape = tf.concat([[n_samples], self.batch_shape], 0)
-        alpha = tf.random_uniform(
+        alpha = tf.random.uniform(
             shape, minval=0, maxval=1, dtype=self.param_dtype)
         samples = tf.cast(tf.less(alpha, p), dtype=self.dtype)
         static_n_samples = n_samples if isinstance(n_samples, int) else None
@@ -635,7 +635,7 @@ class Uniform(Distribution):
             minval = tf.stop_gradient(minval)
             maxval = tf.stop_gradient(maxval)
         shape = tf.concat([[n_samples], self.batch_shape], 0)
-        samples = tf.random_uniform(shape, 0, 1, dtype=self.dtype) * \
+        samples = tf.random.uniform(shape, 0, 1, dtype=self.dtype) * \
             (maxval - minval) + minval
         static_n_samples = n_samples if isinstance(n_samples, int) else None
         samples.set_shape(
@@ -644,9 +644,9 @@ class Uniform(Distribution):
         return samples
 
     def _log_prob(self, given):
-        log_p = tf.log(self._prob(given))
+        log_p = tf.math.log(self._prob(given))
         if self._check_numerics:
-            log_p = tf.check_numerics(log_p, "log_p")
+            log_p = tf.debugging.check_numerics(log_p, "log_p")
         return log_p
 
     def _prob(self, given):
@@ -655,7 +655,7 @@ class Uniform(Distribution):
                        self.dtype)
         p = 1. / (self.maxval - self.minval)
         if self._check_numerics:
-            p = tf.check_numerics(p, "p")
+            p = tf.debugging.check_numerics(p, "p")
         return p * mask
 
 
@@ -731,18 +731,18 @@ class Gamma(Distribution):
                                          self.beta.get_shape())
 
     def _sample(self, n_samples):
-        return tf.random_gamma([n_samples], self.alpha,
+        return tf.random.gamma([n_samples], self.alpha,
                                beta=self.beta, dtype=self.dtype)
 
     def _log_prob(self, given):
         alpha, beta = self.alpha, self.beta
-        log_given = tf.log(given)
-        log_beta = tf.log(beta)
-        lgamma_alpha = tf.lgamma(alpha)
+        log_given = tf.math.log(given)
+        log_beta = tf.math.log(beta)
+        lgamma_alpha = tf.math.lgamma(alpha)
         if self._check_numerics:
-            log_given = tf.check_numerics(log_given, "log(given)")
-            log_beta = tf.check_numerics(log_beta, "log(beta)")
-            lgamma_alpha = tf.check_numerics(lgamma_alpha, "lgamma(alpha)")
+            log_given = tf.debugging.check_numerics(log_given, "log(given)")
+            log_beta = tf.debugging.check_numerics(log_beta, "log(beta)")
+            lgamma_alpha = tf.debugging.check_numerics(lgamma_alpha, "lgamma(alpha)")
         return alpha * log_beta - lgamma_alpha + (alpha - 1) * log_given - \
             beta * given
 
@@ -826,25 +826,25 @@ class Beta(Distribution):
     def _sample(self, n_samples):
         alpha, beta = maybe_explicit_broadcast(
             self.alpha, self.beta, 'alpha', 'beta')
-        x = tf.random_gamma([n_samples], alpha, beta=1, dtype=self.dtype)
-        y = tf.random_gamma([n_samples], beta, beta=1, dtype=self.dtype)
+        x = tf.random.gamma([n_samples], alpha, beta=1, dtype=self.dtype)
+        y = tf.random.gamma([n_samples], beta, beta=1, dtype=self.dtype)
         return x / (x + y)
 
     def _log_prob(self, given):
         # TODO: not right when given=0 or 1
         alpha, beta = self.alpha, self.beta
-        log_given = tf.log(given)
-        log_1_minus_given = tf.log(1 - given)
-        lgamma_alpha, lgamma_beta = tf.lgamma(alpha), tf.lgamma(beta)
-        lgamma_alpha_plus_beta = tf.lgamma(alpha + beta)
+        log_given = tf.math.log(given)
+        log_1_minus_given = tf.math.log(1 - given)
+        lgamma_alpha, lgamma_beta = tf.math.lgamma(alpha), tf.math.lgamma(beta)
+        lgamma_alpha_plus_beta = tf.math.lgamma(alpha + beta)
 
         if self._check_numerics:
-            log_given = tf.check_numerics(log_given, "log(given)")
-            log_1_minus_given = tf.check_numerics(
+            log_given = tf.debugging.check_numerics(log_given, "log(given)")
+            log_1_minus_given = tf.debugging.check_numerics(
                 log_1_minus_given, "log(1 - given)")
-            lgamma_alpha = tf.check_numerics(lgamma_alpha, "lgamma(alpha)")
-            lgamma_beta = tf.check_numerics(lgamma_beta, "lgamma(beta)")
-            lgamma_alpha_plus_beta = tf.check_numerics(
+            lgamma_alpha = tf.debugging.check_numerics(lgamma_alpha, "lgamma(alpha)")
+            lgamma_beta = tf.debugging.check_numerics(lgamma_beta, "lgamma(beta)")
+            lgamma_alpha_plus_beta = tf.debugging.check_numerics(
                 lgamma_alpha_plus_beta, "lgamma(alpha + beta)")
 
         return (alpha - 1) * log_given + (beta - 1) * log_1_minus_given - (
@@ -913,7 +913,7 @@ class Poisson(Distribution):
         return self.rate.get_shape()
 
     def _sample(self, n_samples):
-        samples = tf.random_poisson(self.rate, [n_samples],
+        samples = tf.random.poisson(lam=self.rate, shape=[n_samples],
                                     dtype=self.param_dtype)
         if self.param_dtype != self.dtype:
             samples = tf.cast(samples, self.dtype)
@@ -923,12 +923,12 @@ class Poisson(Distribution):
         rate = self.rate
         given = tf.cast(given, self.param_dtype)
 
-        log_rate = tf.log(rate)
-        lgamma_given_plus_1 = tf.lgamma(given + 1)
+        log_rate = tf.math.log(rate)
+        lgamma_given_plus_1 = tf.math.lgamma(given + 1)
 
         if self._check_numerics:
-            log_rate = tf.check_numerics(log_rate, "log(rate)")
-            lgamma_given_plus_1 = tf.check_numerics(
+            log_rate = tf.debugging.check_numerics(log_rate, "log(rate)")
+            lgamma_given_plus_1 = tf.debugging.check_numerics(
                 lgamma_given_plus_1, "lgamma(given + 1)")
         return given * log_rate - rate - lgamma_given_plus_1
 
@@ -982,10 +982,10 @@ class Binomial(Distribution):
                 n_experiments = tf.convert_to_tensor(n_experiments, tf.int32)
             except ValueError:
                 raise TypeError('n_experiments must be int32')
-            _assert_rank_op = tf.assert_rank(
+            _assert_rank_op = tf.compat.v1.assert_rank(
                 n_experiments, 0,
                 message="n_experiments should be a scalar (0-D Tensor).")
-            _assert_positive_op = tf.assert_greater(
+            _assert_positive_op = tf.compat.v1.assert_greater(
                 n_experiments, 0, message=sign_err_msg)
             with tf.control_dependencies([_assert_rank_op,
                                           _assert_positive_op]):
@@ -1050,14 +1050,14 @@ class Binomial(Distribution):
         given = tf.cast(given, self.param_dtype)
 
         log_1_minus_p = -tf.nn.softplus(logits)
-        lgamma_n_plus_1 = tf.lgamma(n + 1)
-        lgamma_given_plus_1 = tf.lgamma(given + 1)
-        lgamma_n_minus_given_plus_1 = tf.lgamma(n - given + 1)
+        lgamma_n_plus_1 = tf.math.lgamma(n + 1)
+        lgamma_given_plus_1 = tf.math.lgamma(given + 1)
+        lgamma_n_minus_given_plus_1 = tf.math.lgamma(n - given + 1)
 
         if self._check_numerics:
-            lgamma_given_plus_1 = tf.check_numerics(
+            lgamma_given_plus_1 = tf.debugging.check_numerics(
                 lgamma_given_plus_1, "lgamma(given + 1)")
-            lgamma_n_minus_given_plus_1 = tf.check_numerics(
+            lgamma_n_minus_given_plus_1 = tf.debugging.check_numerics(
                 lgamma_n_minus_given_plus_1, "lgamma(n - given + 1)")
 
         return lgamma_n_plus_1 - lgamma_n_minus_given_plus_1 - \
@@ -1139,20 +1139,20 @@ class InverseGamma(Distribution):
                                          self.beta.get_shape())
 
     def _sample(self, n_samples):
-        gamma = tf.random_gamma([n_samples], self.alpha,
+        gamma = tf.random.gamma([n_samples], self.alpha,
                                 beta=self.beta, dtype=self.dtype)
         return 1 / gamma
 
     def _log_prob(self, given):
         alpha, beta = self.alpha, self.beta
-        log_given = tf.log(given)
-        log_beta = tf.log(beta)
-        lgamma_alpha = tf.lgamma(alpha)
+        log_given = tf.math.log(given)
+        log_beta = tf.math.log(beta)
+        lgamma_alpha = tf.math.lgamma(alpha)
 
         if self._check_numerics:
-            log_given = tf.check_numerics(log_given, "log(given)")
-            log_beta = tf.check_numerics(log_beta, "log(beta)")
-            lgamma_alpha = tf.check_numerics(lgamma_alpha, "lgamma(alpha)")
+            log_given = tf.debugging.check_numerics(log_given, "log(given)")
+            log_beta = tf.debugging.check_numerics(log_beta, "log(beta)")
+            lgamma_alpha = tf.debugging.check_numerics(lgamma_alpha, "lgamma(alpha)")
 
         return alpha * log_beta - lgamma_alpha - (alpha + 1) * log_given - \
             beta / given
@@ -1250,14 +1250,14 @@ class Laplace(Distribution):
             loc = tf.stop_gradient(loc)
             scale = tf.stop_gradient(scale)
         shape = tf.concat([[n_samples], self.batch_shape], 0)
-        uniform_samples = tf.random_uniform(
+        uniform_samples = tf.random.uniform(
             shape=shape,
             minval=np.nextafter(self.dtype.as_numpy_dtype(-1.),
                                 self.dtype.as_numpy_dtype(0.)),
             maxval=1.,
             dtype=self.dtype)
         samples = loc - scale * tf.sign(uniform_samples) * \
-            tf.log1p(-tf.abs(uniform_samples))
+            tf.math.log1p(-tf.abs(uniform_samples))
         static_n_samples = n_samples if isinstance(n_samples, int) else None
         samples.set_shape(
             tf.TensorShape([static_n_samples]).concatenate(
@@ -1267,9 +1267,9 @@ class Laplace(Distribution):
     def _log_prob(self, given):
         loc, scale = self.path_param(self.loc),\
                      self.path_param(self.scale)
-        log_scale = tf.log(scale)
+        log_scale = tf.math.log(scale)
         if self._check_numerics:
-            log_scale = tf.check_numerics(log_scale, "log(scale)")
+            log_scale = tf.debugging.check_numerics(log_scale, "log(scale)")
         return -np.log(2.) - log_scale - tf.abs(given - loc) / scale
 
     def _prob(self, given):
@@ -1369,7 +1369,7 @@ class BinConcrete(Distribution):
 
         uniform = open_interval_standard_uniform(shape, self.dtype)
         # TODO: add Logistic distribution
-        logistic = tf.log(uniform) - tf.log(1 - uniform)
+        logistic = tf.math.log(uniform) - tf.math.log(1 - uniform)
         samples = tf.sigmoid((logits + logistic) / temperature)
 
         static_n_samples = n_samples if isinstance(n_samples, int) else None
@@ -1381,15 +1381,15 @@ class BinConcrete(Distribution):
     def _log_prob(self, given):
         temperature, logits = self.path_param(self.temperature), \
                               self.path_param(self.logits)
-        log_given = tf.log(given)
-        log_1_minus_given = tf.log(1 - given)
-        log_temperature = tf.log(temperature)
+        log_given = tf.math.log(given)
+        log_1_minus_given = tf.math.log(1 - given)
+        log_temperature = tf.math.log(temperature)
 
         if self._check_numerics:
-            log_given = tf.check_numerics(log_given, "log(given)")
-            log_1_minus_given = tf.check_numerics(
+            log_given = tf.debugging.check_numerics(log_given, "log(given)")
+            log_1_minus_given = tf.debugging.check_numerics(
                 log_1_minus_given, "log(1 - given)")
-            log_temperature = tf.check_numerics(
+            log_temperature = tf.debugging.check_numerics(
                 log_temperature, "log(temperature)")
 
         logistic_given = log_given - log_1_minus_given

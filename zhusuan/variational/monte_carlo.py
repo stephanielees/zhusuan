@@ -189,7 +189,7 @@ class ImportanceWeightedObjective(VariationalObjective):
         if l_signal.get_shape()[self._axis:self._axis + 1].is_fully_defined():
             if l_signal.get_shape()[self._axis].value < 2:
                 raise ValueError(err_msg)
-        _assert_size_along_axis = tf.assert_greater_equal(
+        _assert_size_along_axis = tf.compat.v1.assert_greater_equal(
             tf.shape(l_signal)[self._axis], 2, message=err_msg)
         with tf.control_dependencies([_assert_size_along_axis]):
             l_signal = tf.identity(l_signal)
@@ -205,15 +205,15 @@ class ImportanceWeightedObjective(VariationalObjective):
         original_mask = tf.cast(tf.one_hot(n_dim - 1, n_dim), tf.bool)
         axis_dim = tf.ones([n_dim], tf.int32) * self._axis
         originals = tf.ones([n_dim], tf.int32) * (n_dim - 1)
-        perm = tf.where(original_mask, axis_dim, tf.range(n_dim))
-        perm = tf.where(axis_dim_mask, originals, perm)
+        perm = tf.compat.v1.where(original_mask, axis_dim, tf.range(n_dim))
+        perm = tf.compat.v1.where(axis_dim_mask, originals, perm)
         multiples = tf.concat(
             [tf.ones([n_dim], tf.int32), [tf.shape(x)[self._axis]]], 0)
 
         x = tf.transpose(x, perm=perm)
         sub_x = tf.transpose(sub_x, perm=perm)
         x_ex = tf.tile(tf.expand_dims(x, n_dim), multiples)
-        x_ex = x_ex - tf.matrix_diag(x) + tf.matrix_diag(sub_x)
+        x_ex = x_ex - tf.linalg.diag(x) + tf.linalg.diag(sub_x)
         control_variate = tf.transpose(log_mean_exp(x_ex, n_dim - 1),
                                        perm=perm)
 

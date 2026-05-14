@@ -103,7 +103,7 @@ def reuse_variables(scope):
         `variable_scope()
         <https://www.tensorflow.org/api_docs/python/tf/variable_scope>`_.
     """
-    return lambda f: tf.make_template(scope, f)
+    return lambda f: tf.compat.v1.make_template(scope, f)
 
 
 def reuse(scope):
